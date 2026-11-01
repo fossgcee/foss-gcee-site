@@ -1,0 +1,50 @@
+name: Supabase & Service Keep-Alive
+
+on:
+  schedule:
+    # Run every 3 days at 06:00 UTC (11:30 AM IST)
+    - cron: '0 6 */3 * *'
+  workflow_dispatch: # Allows manual trigger from GitHub Actions dashboard
+
+jobs:
+  ping:
+    name: Ping Database & App
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Keep-Alive Ping
+        run: |
+          SITE_URL="${{ secrets.SITE_URL || 'https://fossgcee.vercel.app' }}"
+          echo "Target site URL: $SITE_URL"
+          
+          # Attempt 1: Ping dedicated health check endpoint
+          HEALTH_URL="${SITE_URL}/api/health"
+          echo "Pinging health endpoint: $HEALTH_URL"
+          
+          RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" --max-time 30 "$HEALTH_URL")
+          HTTP_STATUS=$(echo "$RESPONSE" | grep "HTTP_STATUS" | cut -d':' -f2)
+          BODY=$(echo "$RESPONSE" | grep -v "HTTP_STATUS")
+          
+          echo "Response Body: $BODY"
+          echo "HTTP Status: $HTTP_STATUS"
+          
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Health check succeeded! Supabase activity refreshed."
+            exit 0
+          fi
+          
+          # Attempt 2: Fallback to events API (in case health endpoint deployment is pending)
+          echo "⚠️ Health check returned status $HTTP_STATUS. Trying fallback events API..."
+          FALLBACK_URL="${SITE_URL}/api/events"
+          
+          FALLBACK_RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" --max-time 30 "$FALLBACK_URL")
+          FALLBACK_STATUS=$(echo "$FALLBACK_RESPONSE" | grep "HTTP_STATUS" | cut -d':' -f2)
+          
+          echo "Fallback Status: $FALLBACK_STATUS"
+          
+          if [ "$FALLBACK_STATUS" -ge 200 ] && [ "$FALLBACK_STATUS" -lt 300 ]; then
+            echo "✅ Fallback events ping succeeded! Supabase activity refreshed."
+            exit 0
+          else
+            echo "❌ Both keep-alive pings failed."
+            exit 1
+          fi
