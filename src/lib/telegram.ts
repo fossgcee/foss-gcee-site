@@ -272,36 +272,110 @@ export const setupBotCommands = (bot: Bot) => {
   return bot;
 };
 
-// Function to send broadcast message with optional action buttons
-export const sendTelegramBroadcast = async (message: string, actionUrl?: string, actionLabel?: string) => {
+const escapeTelegramMarkdown = (text: string) =>
+  text.replace(/([_*`\[])/g, "\\$1");
+
+// Function to send broadcast message with optional action buttons and photo
+export const sendTelegramBroadcast = async (
+  message: string,
+  actionUrl?: string,
+  actionLabel?: string,
+  photoUrl?: string
+) => {
   const bot = getBot();
   const { data: users, error } = await supabase.from("telegram_users").select("telegram_id");
 
   if (error) throw error;
-  if (!users || users.length === 0) return { sent: 0, failed: 0 };
+
+  const chatIds = new Set<string | number>(
+    (users || []).map((u: { telegram_id: string | number }) => u.telegram_id)
+  );
+  if (process.env.TELEGRAM_GROUP_ID?.trim()) {
+    chatIds.add(process.env.TELEGRAM_GROUP_ID.trim());
+  }
+
+  if (chatIds.size === 0) return { sent: 0, failed: 0 };
 
   let sent = 0;
   let failed = 0;
 
-  const keyboard = actionUrl ? new InlineKeyboard().url(actionLabel || "👉 View Details", actionUrl) : undefined;
+  const keyboard = actionUrl
+    ? new InlineKeyboard().url(actionLabel || "👉 View Details", actionUrl)
+    : undefined;
 
-  for (const user of users) {
+  for (const chatId of chatIds) {
     try {
-      await bot.api.sendMessage(user.telegram_id, message, {
-        parse_mode: "Markdown",
-        reply_markup: keyboard,
-      }).catch(async () => {
-        // Fallback without markdown parsing if syntax error occurs
-        await bot.api.sendMessage(user.telegram_id, message, {
+      if (photoUrl) {
+        const caption = message.length > 1000 ? `${message.slice(0, 997)}...` : message;
+        try {
+          await bot.api.sendPhoto(chatId, photoUrl, {
+            caption,
+            parse_mode: "Markdown",
+            reply_markup: keyboard,
+          });
+        } catch {
+          try {
+            await bot.api.sendPhoto(chatId, photoUrl, {
+              caption: caption.replace(/\\([_*`\[])/g, "$1"),
+              reply_markup: keyboard,
+            });
+          } catch {
+            // Fallback to text message if Telegram rejects the photo URL
+            await bot.api.sendMessage(chatId, message, {
+              parse_mode: "Markdown",
+              reply_markup: keyboard,
+            }).catch(async () => {
+              await bot.api.sendMessage(chatId, message.replace(/\\([_*`\[])/g, "$1"), {
+                reply_markup: keyboard,
+              });
+            });
+          }
+        }
+      } else {
+        await bot.api.sendMessage(chatId, message, {
+          parse_mode: "Markdown",
           reply_markup: keyboard,
+        }).catch(async () => {
+          // Fallback without markdown parsing if syntax error occurs
+          await bot.api.sendMessage(chatId, message.replace(/\\([_*`\[])/g, "$1"), {
+            reply_markup: keyboard,
+          });
         });
-      });
+      }
       sent++;
     } catch (err) {
-      console.error(`Failed to send to ${user.telegram_id}:`, err);
+      console.error(`Failed to send to ${chatId}:`, err);
       failed++;
     }
   }
 
   return { sent, failed };
+};
+
+export const sendApplyPublishedAlert = async (config: {
+  title: string;
+  subtitle: string;
+  description: string;
+  posterUrl?: string;
+}) => {
+  const applyUrl = `${getSiteUrl()}/apply`;
+  const title = escapeTelegramMarkdown(config.title || "Applications Open");
+  const subtitle = escapeTelegramMarkdown(config.subtitle || "Core Team & Handover Selection");
+  const rawDesc = (config.description || "").trim();
+  const clippedDesc = rawDesc.length > 400 ? `${rawDesc.slice(0, 397)}...` : rawDesc;
+  const desc = escapeTelegramMarkdown(clippedDesc);
+
+  const message =
+    `📢 *${subtitle}*\n\n` +
+    `🚀 *${title}* is now open!\n\n` +
+    (desc ? `${desc}\n\n` : "") +
+    `📝 *Apply now:* ${applyUrl}\n` +
+    `⏳ _Interested juniors: submit your form before the selection test._`;
+
+  return sendTelegramBroadcast(
+    message,
+    applyUrl,
+    "📝 Apply Now",
+    config.posterUrl || undefined
+  );
 };

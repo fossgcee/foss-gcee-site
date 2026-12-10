@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSiteConfig, updateSiteConfig } from "@/services/siteConfig";
 import { supabase } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/adminAuth";
-import { DEFAULT_APPLY_CONFIG } from "@/lib/applyConfig";
+import { DEFAULT_APPLY_CONFIG, normalizeApplyConfig } from "@/lib/applyConfig";
+import { sendApplyPublishedAlert } from "@/lib/telegram";
 
 // Default content fallbacks matching the static data files
 const defaults: Record<string, unknown> = {
@@ -122,7 +123,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { section, data } = body;
+    const { section, data, notifyTelegram } = body;
 
     if (!section || typeof section !== "string" || !data) {
       return NextResponse.json(
@@ -139,9 +140,45 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const updated = await updateSiteConfig(section, data);
+    let prevApplyEnabled = false;
+    let payloadToSave = data;
+    if (section === "apply") {
+      const prevRaw = await getSiteConfig("apply").catch(() => null);
+      prevApplyEnabled = normalizeApplyConfig(prevRaw).enabled;
+      payloadToSave = normalizeApplyConfig(data);
+    }
 
-    return NextResponse.json({ success: true, data: { section, data: updated } });
+    const updated = await updateSiteConfig(section, payloadToSave);
+
+    let telegram: { sent: number; failed: number } | null = null;
+    let telegramError: string | null = null;
+
+    if (section === "apply") {
+      const nextConfig = normalizeApplyConfig(updated);
+      const justPublished = !prevApplyEnabled && nextConfig.enabled;
+      const manualNotify = Boolean(notifyTelegram) && nextConfig.enabled;
+
+      if (justPublished || manualNotify) {
+        try {
+          telegram = await sendApplyPublishedAlert({
+            title: nextConfig.title,
+            subtitle: nextConfig.subtitle,
+            description: nextConfig.description,
+            posterUrl: nextConfig.posterUrl,
+          });
+        } catch (tgErr: unknown) {
+          console.error("Telegram apply alert error:", tgErr);
+          telegramError = tgErr instanceof Error ? tgErr.message : "Telegram alert failed.";
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: { section, data: updated },
+      ...(telegram ? { telegram } : {}),
+      ...(telegramError ? { telegramError } : {}),
+    });
   } catch (error) {
     console.error("Update SiteConfig Error:", error);
     return NextResponse.json(

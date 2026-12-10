@@ -25,6 +25,7 @@ import {
   UserPlus,
   Upload,
   Loader2,
+  Send,
 } from "lucide-react";
 import {
   ApplyConfig,
@@ -1144,6 +1145,9 @@ function ApplyEditor({
   data,
   onChange,
   onSave,
+  onNotifyTelegram,
+  notifyingTelegram,
+  telegramStatus,
   saving,
   saved,
   error,
@@ -1151,6 +1155,9 @@ function ApplyEditor({
   data: ApplyConfig;
   onChange: (d: ApplyConfig) => void;
   onSave: () => void;
+  onNotifyTelegram: () => void;
+  notifyingTelegram: boolean;
+  telegramStatus: string | null;
   saving: boolean;
   saved: boolean;
   error: string | null;
@@ -1247,11 +1254,27 @@ function ApplyEditor({
             </span>
           </div>
           <p className="font-mono text-[11px] text-white/60">
-            Turn this on only during junior core team / handover recruitment. When off, /apply blocks submissions.
+            Turn this on only during junior core team / handover recruitment. Turning it ON automatically sends a Telegram alert; when off, /apply blocks submissions.
           </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
+          {data.enabled && (
+            <button
+              type="button"
+              onClick={onNotifyTelegram}
+              disabled={notifyingTelegram || saving}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/30 bg-sky-500/10 font-mono text-[11px] text-sky-300 hover:bg-sky-500/20 transition-all disabled:opacity-50 cursor-pointer"
+              title="Save and send Telegram group alert now"
+            >
+              {notifyingTelegram ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Send className="w-3 h-3" />
+              )}
+              Send Alert
+            </button>
+          )}
           <a
             href="/apply"
             target="_blank"
@@ -1516,6 +1539,13 @@ function ApplyEditor({
         )}
       </div>
 
+      {telegramStatus && (
+        <div className="p-3 rounded-xl border border-sky-500/25 bg-sky-500/10 font-mono text-xs text-sky-200 flex items-center gap-2">
+          <Send className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+          <span>{telegramStatus}</span>
+        </div>
+      )}
+
       <SaveBar onSave={onSave} saving={saving} saved={saved} error={error} />
     </div>
   );
@@ -1543,6 +1573,8 @@ export default function SiteCMSPage() {
   const [openSection, setOpenSection] = useState<SectionId | null>("hero");
   const [savingSection, setSavingSection] = useState<SectionId | null>(null);
   const [savedSection, setSavedSection] = useState<SectionId | null>(null);
+  const [notifyingTelegram, setNotifyingTelegram] = useState(false);
+  const [telegramStatus, setTelegramStatus] = useState<string | null>(null);
   const [errorSection, setErrorSection] = useState<Record<SectionId, string | null>>({
     hero: null, about: null, whatwedo: null, boardmembers: null, gallery: null, footer: null, apply: null,
   });
@@ -1566,20 +1598,38 @@ export default function SiteCMSPage() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const handleSave = async (section: SectionId) => {
+  const handleSave = async (section: SectionId, notifyTelegram = false) => {
     if (!siteData) return;
-    setSavingSection(section);
+    if (notifyTelegram) {
+      setNotifyingTelegram(true);
+    } else {
+      setSavingSection(section);
+    }
     setSavedSection(null);
+    if (section === "apply") setTelegramStatus(null);
     setErrorSection(prev => ({ ...prev, [section]: null }));
     try {
       const res = await fetch("/api/admin/site-config", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ section, data: siteData[section] }),
+        body: JSON.stringify({
+          section,
+          data: siteData[section],
+          ...(notifyTelegram ? { notifyTelegram: true } : {}),
+        }),
       });
       const json = await res.json();
       if (json.success) {
         setSavedSection(section);
+        if (json.telegram) {
+          setTelegramStatus(
+            `Telegram alert sent to ${json.telegram.sent} chat(s)${
+              json.telegram.failed ? ` (${json.telegram.failed} failed)` : ""
+            }.`
+          );
+        } else if (json.telegramError) {
+          setTelegramStatus(`Saved, but Telegram alert failed: ${json.telegramError}`);
+        }
         setTimeout(() => setSavedSection(null), 3000);
       } else {
         setErrorSection(prev => ({ ...prev, [section]: json.error || "Save failed" }));
@@ -1588,6 +1638,7 @@ export default function SiteCMSPage() {
       setErrorSection(prev => ({ ...prev, [section]: "Network error" }));
     } finally {
       setSavingSection(null);
+      setNotifyingTelegram(false);
     }
   };
 
@@ -1729,6 +1780,9 @@ export default function SiteCMSPage() {
             data={siteData.apply}
             onChange={d => setSiteData(prev => prev ? { ...prev, apply: d } : prev)}
             onSave={() => handleSave("apply")}
+            onNotifyTelegram={() => handleSave("apply", true)}
+            notifyingTelegram={notifyingTelegram}
+            telegramStatus={telegramStatus}
             saving={savingSection === "apply"}
             saved={savedSection === "apply"}
             error={errorSection.apply}

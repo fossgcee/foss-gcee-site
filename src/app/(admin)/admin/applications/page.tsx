@@ -90,6 +90,7 @@ export default function AdminApplicationsPage() {
   const [applyEnabled, setApplyEnabled] = useState<boolean | null>(null);
   const [applyConfig, setApplyConfig] = useState<Record<string, unknown> | null>(null);
   const [togglingApply, setTogglingApply] = useState(false);
+  const [toggleNotice, setToggleNotice] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -194,6 +195,7 @@ export default function AdminApplicationsPage() {
   const handleToggleApply = async () => {
     if (applyEnabled === null) return;
     setTogglingApply(true);
+    setToggleNotice(null);
     try {
       const nextEnabled = !applyEnabled;
       const res = await fetch("/api/admin/site-config", {
@@ -210,6 +212,13 @@ export default function AdminApplicationsPage() {
       }
       setApplyEnabled(nextEnabled);
       setApplyConfig((prev) => ({ ...(prev || {}), enabled: nextEnabled }));
+      if (json.telegram) {
+        setToggleNotice(`Form opened & Telegram alert sent to ${json.telegram.sent} chat(s).`);
+      } else if (json.telegramError) {
+        setToggleNotice(`Form opened, but Telegram alert failed: ${json.telegramError}`);
+      } else if (!nextEnabled) {
+        setToggleNotice("Form closed.");
+      }
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "Failed to update form status.");
     } finally {
@@ -357,6 +366,12 @@ export default function AdminApplicationsPage() {
           </button>
         </div>
       </div>
+
+      {toggleNotice && (
+        <div className="p-3.5 rounded-2xl border border-sky-500/20 bg-sky-500/10 font-mono text-xs text-sky-200">
+          {toggleNotice}
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
