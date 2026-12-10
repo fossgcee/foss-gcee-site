@@ -3,10 +3,15 @@ import { requireAdmin } from "@/lib/adminAuth";
 import { sendBulkEmail } from "@/lib/mailer";
 import { sendTelegramBroadcast } from "@/lib/telegram";
 import { supabase } from "@/lib/supabase";
-import { emailRegex, getSiteUrl, getLogoUrl, escapeHtml } from "@/lib/utils";
+import { emailRegex, getSiteUrl, getLogoUrl, escapeHtml, normalizeImageUrl } from "@/lib/utils";
 
-const buildCampaignEmail = (subject: string, messageText: string) => {
-  const text = messageText;
+const buildCampaignEmail = (subject: string, messageText: string, imageUrl?: string) => {
+  const text = imageUrl ? `${messageText}\n\nPoster: ${imageUrl}` : messageText;
+  const posterBlock = imageUrl
+    ? `<div style="margin-bottom: 24px; text-align: center;">
+         <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(subject)}" style="max-width: 100%; height: auto; border-radius: 10px; border: 1px solid #eaeaea; display: block; margin: 0 auto;">
+       </div>`
+    : "";
   const html = `
     <!DOCTYPE html>
     <html>
@@ -21,6 +26,7 @@ const buildCampaignEmail = (subject: string, messageText: string) => {
         </div>
         <div style="background-color: #ffffff; padding: 30px; border-radius: 8px; border: 1px solid #eaeaea;">
           <h2 style="margin-top: 0; color: #111;">${escapeHtml(subject)}</h2>
+          ${posterBlock}
           <div style="white-space: pre-wrap; font-size: 16px; color: #444;">${escapeHtml(messageText)}</div>
         </div>
         <div style="text-align: center; margin-top: 30px; font-size: 12px; color: #888;">
@@ -39,7 +45,7 @@ export async function POST(request: Request) {
   if (auth) return auth;
 
   try {
-    const { target, eventSlug, customEmails, subject, message, testEmail, sendTelegram } = await request.json();
+    const { target, eventSlug, customEmails, subject, message, imageUrl, testEmail, sendTelegram } = await request.json();
 
     if (!subject || !message) {
       return NextResponse.json({ success: false, error: "Subject and message are required." }, { status: 400 });
@@ -49,7 +55,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Event selection is required for event campaigns." }, { status: 400 });
     }
 
-    const emailContent = buildCampaignEmail(subject, message);
+    const normalizedImageUrl =
+      typeof imageUrl === "string" && imageUrl.trim() ? normalizeImageUrl(imageUrl) : "";
+    if (normalizedImageUrl && !/^https?:\/\//i.test(normalizedImageUrl)) {
+      return NextResponse.json(
+        { success: false, error: "Image URL must start with http:// or https://." },
+        { status: 400 }
+      );
+    }
+
+    const emailContent = buildCampaignEmail(subject, message, normalizedImageUrl || undefined);
     let recipients: string[] = [];
 
     if (testEmail && emailRegex.test(testEmail.trim())) {
@@ -113,8 +128,13 @@ export async function POST(request: Request) {
     // Optionally broadcast to Telegram as well if requested
     let telegramResult = null;
     if (sendTelegram && !testEmail) {
-      const telegramMsg = `📢 ${subject}\n\n${message}`;
-      telegramResult = await sendTelegramBroadcast(telegramMsg).catch(err => {
+      const telegramMsg = `📢 *${subject}*\n\n${message}`;
+      telegramResult = await sendTelegramBroadcast(
+        telegramMsg,
+        undefined,
+        undefined,
+        normalizedImageUrl || undefined
+      ).catch(err => {
         console.error("Telegram campaign broadcast error:", err);
         return null;
       });

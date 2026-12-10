@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Mail, Send, Users, CalendarDays, CheckCircle2, AlertCircle, FileText, SendHorizontal } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Mail, Send, Users, CalendarDays, CheckCircle2, AlertCircle, FileText, SendHorizontal, Image as ImageIcon, Upload, Loader2, X } from "lucide-react";
+import { cn, normalizeImageUrl } from "@/lib/utils";
 
 type EventData = {
   _id: string;
@@ -17,6 +17,8 @@ export default function CampaignsPage() {
   const [events, setEvents] = useState<EventData[]>([]);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [sendTelegram, setSendTelegram] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -38,6 +40,33 @@ export default function CampaignsPage() {
     fetchEvents();
   }, []);
 
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setStatus(null);
+    try {
+      const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+      const path = `cms/campaign-${Date.now()}-${safeName}`;
+      const res = await fetch(`/api/admin/site-config/upload?filename=${encodeURIComponent(path)}`, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      const json = await res.json();
+      if (json.url) {
+        setImageUrl(json.url);
+      } else {
+        setStatus({ type: "error", text: json.error || "Image upload failed." });
+      }
+    } catch {
+      setStatus({ type: "error", text: "Network error during image upload." });
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSendTestEmail = async () => {
     const tEmail = testEmail.trim();
     if (!subject.trim() || !message.trim() || !tEmail) {
@@ -57,6 +86,7 @@ export default function CampaignsPage() {
           customEmails,
           subject: subject.trim(),
           message: message.trim(),
+          imageUrl: normalizeImageUrl(imageUrl),
           testEmail: tEmail,
         }),
       });
@@ -99,6 +129,7 @@ export default function CampaignsPage() {
           customEmails,
           subject: subject.trim(),
           message: message.trim(),
+          imageUrl: normalizeImageUrl(imageUrl),
           sendTelegram,
         }),
       });
@@ -113,6 +144,7 @@ export default function CampaignsPage() {
       setStatus({ type: "success", text: successText });
       setSubject("");
       setMessage("");
+      setImageUrl("");
     } catch (err: any) {
       setStatus({ type: "error", text: err.message });
     } finally {
@@ -220,7 +252,56 @@ export default function CampaignsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="font-mono text-[10px] text-white/50 uppercase tracking-widest">3. Message Body</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-mono text-[10px] text-white/50 uppercase tracking-widest flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5" /> 3. Poster / Image URL (Optional)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setImageUrl("")}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-red-500/30 bg-red-500/10 font-mono text-[10px] text-red-300 hover:bg-red-500/20 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" /> Clear
+                      </button>
+                    )}
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 font-mono text-[10px] text-white/80 cursor-pointer">
+                      {uploadingImage ? (
+                        <><Loader2 className="w-3 h-3 animate-spin" /> Uploading...</>
+                      ) : (
+                        <><Upload className="w-3 h-3" /> Upload Image</>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleUploadImage}
+                        disabled={uploadingImage}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+                <input
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(normalizeImageUrl(e.target.value))}
+                  placeholder="Paste image URL or Google Drive share link..."
+                  className="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-xl font-mono text-[10px] text-white focus:outline-none focus:border-white/20 transition-all placeholder:text-white/20"
+                />
+                {imageUrl && (
+                  <div className="p-2 rounded-xl border border-white/10 bg-black/30 inline-block">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageUrl}
+                      alt="Campaign poster preview"
+                      className="max-h-48 w-auto rounded-lg object-contain"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="font-mono text-[10px] text-white/50 uppercase tracking-widest">4. Message Body</label>
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}

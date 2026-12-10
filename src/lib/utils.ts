@@ -44,6 +44,23 @@ export const escapeHtml = (value: string): string =>
 export const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Converts Google Drive share links into direct image URLs. */
+export const normalizeImageUrl = (rawUrl: string): string => {
+  const url = rawUrl.trim();
+  if (!url) return "";
+
+  const patterns = [
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/,
+    /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/,
+    /drive\.google\.com\/uc\?(?:export=view&)?id=([a-zA-Z0-9_-]+)/,
+  ];
+  for (const re of patterns) {
+    const m = url.match(re);
+    if (m) return `https://lh3.googleusercontent.com/d/${m[1]}`;
+  }
+  return url;
+};
+
 /**
  * Extracts the plain error message from an unknown thrown value.
  * NOTE: Only use server-side. Do NOT forward this directly to API clients —
