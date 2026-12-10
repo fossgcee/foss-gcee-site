@@ -95,8 +95,8 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
             <p className="font-mono text-[10px] text-black/40 dark:text-white/35 tracking-[0.3em] uppercase">
               {config.subtitle}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-pixel text-black dark:text-white">
-              APPLICATIONS_CLOSED
+            <h1 className="text-xl sm:text-2xl font-pixel text-black dark:text-white leading-snug">
+              APPLICATIONS CLOSED
             </h1>
             <p className="font-mono text-xs sm:text-sm text-black/60 dark:text-white/50 leading-relaxed pt-2">
               {config.closedMessage}

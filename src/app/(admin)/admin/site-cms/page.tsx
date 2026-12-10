@@ -1420,12 +1420,24 @@ export default function SiteCMSPage() {
       <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
         <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
         <p className="font-mono text-xs text-amber-200 leading-relaxed font-medium">
-          Changes are saved to MongoDB and reflect live on the public website. For Hero, About, WhatWeDo and Footer, the public components must be updated to fetch from the API — see the integration guide.
+          Changes are saved to Supabase and reflect live on the public website.
         </p>
       </div>
 
       {/* CMS Sections */}
       <div className="space-y-3">
+        {/* Core Team / Junior Apply */}
+        <Accordion id="apply" label="APPLY_&_RECRUITMENT" desc="Toggle /apply on or off and manage recruitment poster" icon={UserPlus} open={openSection === "apply"} onToggle={toggle}>
+          <ApplyEditor
+            data={siteData.apply}
+            onChange={d => setSiteData(prev => prev ? { ...prev, apply: d } : prev)}
+            onSave={() => handleSave("apply")}
+            saving={savingSection === "apply"}
+            saved={savedSection === "apply"}
+            error={errorSection.apply}
+          />
+        </Accordion>
+
         {/* Hero */}
         <Accordion id="hero" label="HERO_SECTION" desc="Badge, headline, description, CTAs" icon={Layout} open={openSection === "hero"} onToggle={toggle}>
           <HeroEditor
@@ -1495,18 +1507,6 @@ export default function SiteCMSPage() {
             saving={savingSection === "footer"}
             saved={savedSection === "footer"}
             error={errorSection.footer}
-          />
-        </Accordion>
-
-        {/* Core Team / Junior Apply */}
-        <Accordion id="apply" label="APPLY_&_RECRUITMENT" desc="Toggle /apply on or off and manage recruitment poster" icon={UserPlus} open={openSection === "apply"} onToggle={toggle}>
-          <ApplyEditor
-            data={siteData.apply}
-            onChange={d => setSiteData(prev => prev ? { ...prev, apply: d } : prev)}
-            onSave={() => handleSave("apply")}
-            saving={savingSection === "apply"}
-            saved={savedSection === "apply"}
-            error={errorSection.apply}
           />
         </Accordion>
       </div>

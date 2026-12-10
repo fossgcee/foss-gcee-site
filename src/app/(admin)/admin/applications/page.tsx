@@ -88,6 +88,8 @@ export default function AdminApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [applyEnabled, setApplyEnabled] = useState<boolean | null>(null);
+  const [applyConfig, setApplyConfig] = useState<Record<string, unknown> | null>(null);
+  const [togglingApply, setTogglingApply] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -110,8 +112,11 @@ export default function AdminApplicationsPage() {
       }
       if (configRes?.ok) {
         const configJson = await configRes.json().catch(() => null);
-        if (configJson?.success && typeof configJson.data?.enabled === "boolean") {
-          setApplyEnabled(configJson.data.enabled);
+        if (configJson?.success && configJson.data) {
+          setApplyConfig(configJson.data);
+          if (typeof configJson.data.enabled === "boolean") {
+            setApplyEnabled(configJson.data.enabled);
+          }
         }
       }
       const list: CoreApplication[] = json.data || [];
@@ -183,6 +188,32 @@ export default function AdminApplicationsPage() {
       alert(err instanceof Error ? err.message : "Failed to update application.");
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleToggleApply = async () => {
+    if (applyEnabled === null) return;
+    setTogglingApply(true);
+    try {
+      const nextEnabled = !applyEnabled;
+      const res = await fetch("/api/admin/site-config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          section: "apply",
+          data: { ...(applyConfig || {}), enabled: nextEnabled },
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to toggle /apply status.");
+      }
+      setApplyEnabled(nextEnabled);
+      setApplyConfig((prev) => ({ ...(prev || {}), enabled: nextEnabled }));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to update form status.");
+    } finally {
+      setTogglingApply(false);
     }
   };
 
@@ -280,21 +311,29 @@ export default function AdminApplicationsPage() {
               )
             </span>
             {applyEnabled !== null && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] border font-bold ${
+              <button
+                type="button"
+                onClick={handleToggleApply}
+                disabled={togglingApply}
+                className={`px-2.5 py-0.5 rounded-full text-[10px] border font-bold cursor-pointer transition-all disabled:opacity-50 ${
                   applyEnabled
-                    ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
-                    : "bg-red-500/10 text-red-300 border-red-500/20"
+                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25"
+                    : "bg-red-500/15 text-red-300 border-red-500/30 hover:bg-red-500/25"
                 }`}
+                title="Click to toggle /apply open or closed"
               >
-                {applyEnabled ? "FORM OPEN" : "FORM CLOSED"}
-              </span>
+                {togglingApply
+                  ? "Updating..."
+                  : applyEnabled
+                  ? "FORM OPEN (Click to Close)"
+                  : "FORM CLOSED (Click to Open)"}
+              </button>
             )}
             <Link
               href="/admin/site-cms"
               className="text-white/60 hover:text-white underline"
             >
-              Toggle / Poster in Site CMS
+              Edit Poster in Site CMS
             </Link>
           </p>
         </div>
