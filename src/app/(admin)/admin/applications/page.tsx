@@ -485,15 +485,21 @@ export default function AdminApplicationsPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-white/5 text-white/70">
-                        {app.year} · {app.department}
-                      </span>
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300">
-                        {app.preferredTrack}
-                      </span>
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-white/5 text-white/60">
-                        {app.weeklyHours}
-                      </span>
+                      {(app.year !== "N/A" || app.department !== "N/A") && (
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-white/5 text-white/70">
+                          {[app.year, app.department].filter((v) => v && v !== "N/A").join(" · ")}
+                        </span>
+                      )}
+                      {app.preferredTrack !== "N/A" && (
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300">
+                          {app.preferredTrack}
+                        </span>
+                      )}
+                      {app.weeklyHours !== "N/A" && (
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-white/5 text-white/60">
+                          {app.weeklyHours}
+                        </span>
+                      )}
                       {app.skills && (
                         <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/20 text-cyan-300">
                           {app.skills}

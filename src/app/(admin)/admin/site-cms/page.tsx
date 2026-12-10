@@ -28,7 +28,10 @@ import {
 } from "lucide-react";
 import {
   ApplyConfig,
+  ApplyFieldType,
+  ApplyFormField,
   DEFAULT_APPLY_CONFIG,
+  DEFAULT_APPLY_FIELDS,
   normalizeApplyConfig,
 } from "@/lib/applyConfig";
 
@@ -1099,6 +1102,41 @@ function FooterEditor({
   );
 }
 
+function FieldOptionsInput({
+  options,
+  onChange,
+}: {
+  options: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState("");
+  const displayValue = focused ? draft : options.join(", ");
+
+  return (
+    <input
+      className={inputCls}
+      value={displayValue}
+      onFocus={() => {
+        setDraft(options.join(", "));
+        setFocused(true);
+      }}
+      onBlur={() => setFocused(false)}
+      onChange={(e) => {
+        const val = e.target.value;
+        setDraft(val);
+        onChange(
+          val
+            .split(/\r?\n|,/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        );
+      }}
+      placeholder="Option 1, Option 2, Option 3"
+    />
+  );
+}
+
 // ──────────────────────────────────────────────────────────────────
 // Core Apply / Recruitment Editor
 // ──────────────────────────────────────────────────────────────────
@@ -1122,6 +1160,44 @@ function ApplyEditor({
 
   const set = <K extends keyof ApplyConfig>(key: K, value: ApplyConfig[K]) =>
     onChange({ ...data, [key]: value });
+
+  const fields = data.fields ?? [];
+
+  const updateField = (index: number, patch: Partial<ApplyFormField>) => {
+    const next = fields.map((f, i) => (i === index ? { ...f, ...patch } : f));
+    set("fields", next);
+  };
+
+  const addQuestion = () => {
+    const nextField: ApplyFormField = {
+      id: `q_${Date.now()}`,
+      label: "New Question",
+      type: "text",
+      placeholder: "Your answer...",
+      required: false,
+    };
+    set("fields", [...fields, nextField]);
+  };
+
+  const removeQuestion = (index: number) => {
+    set(
+      "fields",
+      fields.filter((_, i) => i !== index)
+    );
+  };
+
+  const moveQuestion = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= fields.length) return;
+    const next = [...fields];
+    [next[index], next[target]] = [next[target], next[index]];
+    set("fields", next);
+  };
+
+  const resetQuestions = () => {
+    if (!confirm("Reset form questions back to defaults?")) return;
+    set("fields", DEFAULT_APPLY_FIELDS);
+  };
 
   const handleUploadPoster = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1291,6 +1367,155 @@ function ApplyEditor({
         />
       </Field>
 
+      {/* Form Questions Builder */}
+      <div className="space-y-3 pt-4 border-t border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="font-mono text-xs font-bold text-white uppercase tracking-wider">
+              Form Questions ({fields.length})
+            </h3>
+            <p className="font-mono text-[10px] text-white/55">
+              Full Name, Email, and WhatsApp / Phone are always included. Edit, reorder, add, or remove any other questions below.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={resetQuestions}
+              className="px-3 py-1.5 rounded-xl border border-white/15 font-mono text-[11px] text-white/65 hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+            >
+              Reset Defaults
+            </button>
+            <button
+              type="button"
+              onClick={addQuestion}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-black font-mono text-[11px] font-bold hover:bg-white/90 transition-all cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Question
+            </button>
+          </div>
+        </div>
+
+        {fields.length === 0 ? (
+          <div className="p-5 rounded-2xl border border-white/10 bg-white/[0.02] text-center font-mono text-xs text-white/45">
+            No extra questions configured—only Name, Email, and Phone will appear. Click <strong>Add Question</strong> to add fields.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {fields.map((field, idx) => (
+              <div
+                key={field.id}
+                className="p-4 rounded-2xl border border-white/12 bg-white/[0.02] space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] text-white/45 uppercase tracking-widest">
+                    Question #{idx + 1} · {field.id}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveQuestion(idx, -1)}
+                      disabled={idx === 0}
+                      title="Move up"
+                      className="p-1.5 rounded-lg border border-white/10 text-white/60 hover:text-white hover:bg-white/5 disabled:opacity-25 cursor-pointer"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveQuestion(idx, 1)}
+                      disabled={idx === fields.length - 1}
+                      title="Move down"
+                      className="p-1.5 rounded-lg border border-white/10 text-white/60 hover:text-white hover:bg-white/5 disabled:opacity-25 cursor-pointer"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeQuestion(idx)}
+                      title="Remove question"
+                      className="p-1.5 rounded-lg border border-red-500/25 text-red-400/75 hover:text-red-300 hover:bg-red-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="md:col-span-2">
+                    <Field label="Question Label">
+                      <input
+                        className={inputCls}
+                        value={field.label}
+                        onChange={(e) => updateField(idx, { label: e.target.value })}
+                        placeholder="e.g. Why do you want to join?"
+                      />
+                    </Field>
+                  </div>
+
+                  <Field label="Input Type">
+                    <select
+                      value={field.type}
+                      onChange={(e) => {
+                        const nextType = e.target.value as ApplyFieldType;
+                        updateField(idx, {
+                          type: nextType,
+                          options:
+                            nextType === "select"
+                              ? field.options?.length
+                                ? field.options
+                                : ["Option 1", "Option 2"]
+                              : undefined,
+                        });
+                      }}
+                      className="w-full bg-[#0f0f0f] border border-white/20 rounded-xl px-3 py-2.5 font-mono text-sm text-white focus:outline-none cursor-pointer"
+                    >
+                      <option value="text">Short Text</option>
+                      <option value="textarea">Long Answer</option>
+                      <option value="select">Dropdown</option>
+                      <option value="url">Link / URL</option>
+                    </select>
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+                  <Field label="Placeholder / Hint">
+                    <input
+                      className={inputCls}
+                      value={field.placeholder || ""}
+                      onChange={(e) => updateField(idx, { placeholder: e.target.value })}
+                      placeholder="Placeholder shown inside the input"
+                    />
+                  </Field>
+
+                  <label className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/[0.03] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={field.required}
+                      onChange={(e) => updateField(idx, { required: e.target.checked })}
+                      className="w-4 h-4 rounded"
+                    />
+                    <span className="font-mono text-xs text-white/85">Required</span>
+                  </label>
+                </div>
+
+                {field.type === "select" && (
+                  <Field
+                    label="Dropdown Options"
+                    hint="Separate options with commas (or paste one per line)"
+                  >
+                    <FieldOptionsInput
+                      options={field.options || []}
+                      onChange={(opts) => updateField(idx, { options: opts })}
+                    />
+                  </Field>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <SaveBar onSave={onSave} saving={saving} saved={saved} error={error} />
     </div>
   );
@@ -1426,18 +1651,6 @@ export default function SiteCMSPage() {
 
       {/* CMS Sections */}
       <div className="space-y-3">
-        {/* Core Team / Junior Apply */}
-        <Accordion id="apply" label="APPLY_&_RECRUITMENT" desc="Toggle /apply on or off and manage recruitment poster" icon={UserPlus} open={openSection === "apply"} onToggle={toggle}>
-          <ApplyEditor
-            data={siteData.apply}
-            onChange={d => setSiteData(prev => prev ? { ...prev, apply: d } : prev)}
-            onSave={() => handleSave("apply")}
-            saving={savingSection === "apply"}
-            saved={savedSection === "apply"}
-            error={errorSection.apply}
-          />
-        </Accordion>
-
         {/* Hero */}
         <Accordion id="hero" label="HERO_SECTION" desc="Badge, headline, description, CTAs" icon={Layout} open={openSection === "hero"} onToggle={toggle}>
           <HeroEditor
@@ -1507,6 +1720,18 @@ export default function SiteCMSPage() {
             saving={savingSection === "footer"}
             saved={savedSection === "footer"}
             error={errorSection.footer}
+          />
+        </Accordion>
+
+        {/* Core Team / Junior Apply */}
+        <Accordion id="apply" label="APPLY_&_RECRUITMENT" desc="Toggle /apply on or off, set poster, and edit form questions" icon={UserPlus} open={openSection === "apply"} onToggle={toggle}>
+          <ApplyEditor
+            data={siteData.apply}
+            onChange={d => setSiteData(prev => prev ? { ...prev, apply: d } : prev)}
+            onSave={() => handleSave("apply")}
+            saving={savingSection === "apply"}
+            saved={savedSection === "apply"}
+            error={errorSection.apply}
           />
         </Accordion>
       </div>

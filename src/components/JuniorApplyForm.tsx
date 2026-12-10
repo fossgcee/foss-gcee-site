@@ -6,71 +6,12 @@ import {
   User,
   Mail,
   Phone,
-  Hash,
-  GraduationCap,
-  BookOpen,
-  Briefcase,
-  Link2,
-  Wrench,
-  Clock,
   ArrowRight,
   Loader2,
   CheckCircle2,
-  ClipboardList,
   Lock,
 } from "lucide-react";
-import type { ApplyConfig } from "@/lib/applyConfig";
-
-const DEPARTMENTS = [
-  "Computer Science & Engineering",
-  "Information Technology",
-  "Electronics & Communication Engineering",
-  "Electrical & Electronics Engineering",
-  "Mechanical Engineering",
-  "Civil Engineering",
-  "Computer Science & Data Science",
-  "Other",
-];
-
-const YEARS = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
-
-const TRACKS = [
-  "Club Lead / Coordinator",
-  "Tech Lead / Maintainer",
-  "Events & Operations",
-  "Design, Media & Docs",
-  "Open to Any Core Role",
-];
-
-const WEEKLY_HOURS = ["2-4 hrs / week", "4-6 hrs / week", "6+ hrs / week"];
-
-interface ApplyFormState {
-  name: string;
-  email: string;
-  phone: string;
-  registerNumber: string;
-  year: string;
-  department: string;
-  preferredTrack: string;
-  githubOrLinkedin: string;
-  skills: string;
-  weeklyHours: string;
-  motivation: string;
-}
-
-const INITIAL_FORM: ApplyFormState = {
-  name: "",
-  email: "",
-  phone: "+91 ",
-  registerNumber: "",
-  year: "",
-  department: "",
-  preferredTrack: "",
-  githubOrLinkedin: "",
-  skills: "",
-  weeklyHours: "",
-  motivation: "",
-};
+import type { ApplyConfig, ApplyFormField } from "@/lib/applyConfig";
 
 const getErrorMessage = (error: unknown) => {
   if (error instanceof Error) return error.message;
@@ -79,7 +20,10 @@ const getErrorMessage = (error: unknown) => {
 };
 
 export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
-  const [form, setForm] = useState<ApplyFormState>(INITIAL_FORM);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("+91 ");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -121,6 +65,10 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
     );
   }
 
+  const setAnswer = (fieldId: string, value: string) => {
+    setAnswers((prev) => ({ ...prev, [fieldId]: value }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -130,7 +78,7 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
       const res = await fetch("/api/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ name, email, phone, answers }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -145,6 +93,18 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
   };
 
   if (submitted) {
+    const summaryRows: Array<[string, string]> = [
+      ["Name", name],
+      ["Email", email],
+      ["Phone", phone],
+    ];
+    for (const field of config.fields) {
+      const val = (answers[field.id] || "").trim();
+      if (val && field.type !== "textarea") {
+        summaryRows.push([field.label, val]);
+      }
+    }
+
     return (
       <section className="min-h-screen pt-32 pb-24 px-4 flex items-center justify-center">
         <div className="max-w-lg w-full text-center space-y-8">
@@ -159,22 +119,17 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
             <p className="font-mono text-sm text-black/60 dark:text-white/50 leading-relaxed">
               Thanks for stepping up,{" "}
               <span className="text-black dark:text-white font-semibold">
-                {form.name.split(" ")[0]}
+                {name.split(" ")[0]}
               </span>
               ! Your details are recorded for the FOSS GCEE Core &amp; Handover selection.
             </p>
           </div>
 
           <div className="p-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] space-y-3 text-left">
-            {[
-              ["Name", form.name],
-              ["Year / Dept", `${form.year} · ${form.department}`],
-              ["Track", form.preferredTrack],
-              ["Availability", form.weeklyHours],
-            ].map(([label, val]) => (
+            {summaryRows.slice(0, 6).map(([label, val]) => (
               <div key={label} className="flex justify-between gap-4 font-mono text-xs">
                 <span className="text-black/50 dark:text-white/40 shrink-0">{label}</span>
-                <span className="text-black dark:text-white text-right">{val}</span>
+                <span className="text-black dark:text-white text-right truncate">{val}</span>
               </div>
             ))}
           </div>
@@ -197,6 +152,80 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
       </section>
     );
   }
+
+  const renderField = (field: ApplyFormField) => {
+    const val = answers[field.id] ?? "";
+    const labelText = `${field.label}${field.required ? " *" : " (Optional)"}`;
+
+    if (field.type === "textarea") {
+      return (
+        <div key={field.id} className="space-y-2 sm:col-span-2">
+          <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest block">
+            {labelText}
+          </label>
+          <textarea
+            required={field.required}
+            rows={4}
+            value={val}
+            onChange={(e) => setAnswer(field.id, e.target.value)}
+            placeholder={field.placeholder || "Write your response..."}
+            disabled={loading}
+            className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl p-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 resize-y"
+          />
+        </div>
+      );
+    }
+
+    if (field.type === "select") {
+      const options = field.options || [];
+      return (
+        <div key={field.id} className="space-y-2">
+          <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest block">
+            {labelText}
+          </label>
+          <div className="relative">
+            <select
+              required={field.required}
+              value={val}
+              onChange={(e) => setAnswer(field.id, e.target.value)}
+              disabled={loading}
+              className="w-full bg-white dark:bg-[#0f0f0f] border border-black/10 dark:border-white/8 rounded-xl py-3.5 px-4 pr-8 font-mono text-sm text-black dark:text-white focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 appearance-none cursor-pointer"
+            >
+              <option value="" disabled={field.required}>
+                {field.placeholder || "Select an option"}
+              </option>
+              {options.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-black/30 dark:text-white/30">
+              ▾
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div key={field.id} className="space-y-2">
+        <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest block">
+          {labelText}
+        </label>
+        <input
+          required={field.required}
+          type="text"
+          inputMode={field.type === "url" ? "url" : "text"}
+          value={val}
+          onChange={(e) => setAnswer(field.id, e.target.value)}
+          placeholder={field.placeholder || ""}
+          disabled={loading}
+          className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 px-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
+        />
+      </div>
+    );
+  };
 
   return (
     <section className="min-h-screen pt-32 pb-24 px-4 flex items-start justify-center">
@@ -253,19 +282,19 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
         {/* Form Card */}
         <div className="rounded-3xl p-6 sm:p-8 border border-black/8 dark:border-white/7 bg-black/[0.02] dark:bg-white/[0.02]">
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Core Contact Fields (Always Present) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Name */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
+              <div className="space-y-2 sm:col-span-2">
+                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest block">
                   Full Name *
                 </label>
-                <div className="relative group">
+                <div className="relative">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25" />
                   <input
                     required
                     type="text"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
                     disabled={loading}
                     className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
@@ -273,29 +302,8 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
                 </div>
               </div>
 
-              {/* Roll / Register Number */}
               <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  Reg. / Roll No. (Optional)
-                </label>
-                <div className="relative group">
-                  <Hash className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25" />
-                  <input
-                    type="text"
-                    value={form.registerNumber}
-                    onChange={(e) => setForm({ ...form, registerNumber: e.target.value })}
-                    placeholder="e.g. 731124104001"
-                    disabled={loading}
-                    className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Email */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
+                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest block">
                   Email Address *
                 </label>
                 <div className="relative">
@@ -304,8 +312,8 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
                     required
                     type="email"
                     inputMode="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@gmail.com"
                     disabled={loading}
                     className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
@@ -313,9 +321,8 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
                 </div>
               </div>
 
-              {/* Phone */}
               <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
+                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest block">
                   WhatsApp / Phone *
                 </label>
                 <div className="relative">
@@ -324,166 +331,17 @@ export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
                     required
                     type="tel"
                     inputMode="tel"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 9876543210"
                     disabled={loading}
                     className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
                   />
                 </div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Year */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  Year of Study *
-                </label>
-                <div className="relative">
-                  <GraduationCap className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25 z-10" />
-                  <select
-                    required
-                    value={form.year}
-                    onChange={(e) => setForm({ ...form, year: e.target.value })}
-                    disabled={loading}
-                    className="w-full bg-white dark:bg-[#0f0f0f] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-8 font-mono text-sm text-black dark:text-white focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 appearance-none cursor-pointer"
-                  >
-                    <option value="" disabled>Select year</option>
-                    {YEARS.map((y) => (
-                      <option key={y} value={y}>{y}</option>
-                    ))}
-                  </select>
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-black/30 dark:text-white/30">▾</span>
-                </div>
-              </div>
-
-              {/* Department */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  Department *
-                </label>
-                <div className="relative">
-                  <BookOpen className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25 z-10" />
-                  <select
-                    required
-                    value={form.department}
-                    onChange={(e) => setForm({ ...form, department: e.target.value })}
-                    disabled={loading}
-                    className="w-full bg-white dark:bg-[#0f0f0f] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-8 font-mono text-sm text-black dark:text-white focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 appearance-none cursor-pointer"
-                  >
-                    <option value="" disabled>Select dept.</option>
-                    {DEPARTMENTS.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-black/30 dark:text-white/30">▾</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Preferred Track */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  Preferred Role / Track *
-                </label>
-                <div className="relative">
-                  <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25 z-10" />
-                  <select
-                    required
-                    value={form.preferredTrack}
-                    onChange={(e) => setForm({ ...form, preferredTrack: e.target.value })}
-                    disabled={loading}
-                    className="w-full bg-white dark:bg-[#0f0f0f] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-8 font-mono text-sm text-black dark:text-white focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 appearance-none cursor-pointer"
-                  >
-                    <option value="" disabled>Select track</option>
-                    {TRACKS.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-black/30 dark:text-white/30">▾</span>
-                </div>
-              </div>
-
-              {/* Weekly Hours */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  Weekly Time Commitment *
-                </label>
-                <div className="relative">
-                  <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25 z-10" />
-                  <select
-                    required
-                    value={form.weeklyHours}
-                    onChange={(e) => setForm({ ...form, weeklyHours: e.target.value })}
-                    disabled={loading}
-                    className="w-full bg-white dark:bg-[#0f0f0f] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-8 font-mono text-sm text-black dark:text-white focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 appearance-none cursor-pointer"
-                  >
-                    <option value="" disabled>Select hours</option>
-                    {WEEKLY_HOURS.map((w) => (
-                      <option key={w} value={w}>{w}</option>
-                    ))}
-                  </select>
-                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-black/30 dark:text-white/30">▾</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* GitHub / LinkedIn */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  GitHub / LinkedIn URL (Optional)
-                </label>
-                <div className="relative">
-                  <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25" />
-                  <input
-                    type="text"
-                    value={form.githubOrLinkedin}
-                    onChange={(e) => setForm({ ...form, githubOrLinkedin: e.target.value })}
-                    placeholder="github.com/username"
-                    disabled={loading}
-                    className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
-                  />
-                </div>
-              </div>
-
-              {/* Skills */}
-              <div className="space-y-2">
-                <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest">
-                  Skills / Interests (Optional)
-                </label>
-                <div className="relative">
-                  <Wrench className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30 dark:text-white/25" />
-                  <input
-                    type="text"
-                    value={form.skills}
-                    onChange={(e) => setForm({ ...form, skills: e.target.value })}
-                    placeholder="Linux, Git, Web, Events, Design..."
-                    disabled={loading}
-                    className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl py-3.5 pl-11 pr-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Motivation */}
-            <div className="space-y-2">
-              <label className="font-mono text-[10px] text-black/50 dark:text-white/40 uppercase tracking-widest flex items-center gap-1.5">
-                <ClipboardList className="w-3.5 h-3.5" />
-                Why do you want to join the core team? *
-              </label>
-              <textarea
-                required
-                rows={4}
-                minLength={20}
-                value={form.motivation}
-                onChange={(e) => setForm({ ...form, motivation: e.target.value })}
-                placeholder="Tell us briefly what excites you about FOSS GCEE, any past events/projects you helped with, or one thing you'd like to run."
-                disabled={loading}
-                className="w-full bg-black/[0.04] dark:bg-white/[0.03] border border-black/10 dark:border-white/8 rounded-xl p-4 font-mono text-sm text-black dark:text-white placeholder:text-black/30 dark:placeholder:text-white/20 focus:outline-none focus:ring-1 ring-black/20 dark:ring-white/20 resize-y"
-              />
+              {/* Dynamic Questions Configured in Site CMS */}
+              {config.fields.map(renderField)}
             </div>
 
             {error && (
