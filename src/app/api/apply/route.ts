@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createCoreApplication } from "@/services/application";
+import { getSiteConfig } from "@/services/siteConfig";
+import { normalizeApplyConfig } from "@/lib/applyConfig";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +14,14 @@ const getErrorMessage = (error: unknown) => {
 
 export async function POST(request: Request) {
   try {
+    const applyConfig = normalizeApplyConfig(await getSiteConfig("apply"));
+    if (!applyConfig.enabled) {
+      return NextResponse.json(
+        { success: false, error: applyConfig.closedMessage },
+        { status: 403 }
+      );
+    }
+
     const ip = getClientIp(request);
     const ipLimit = await rateLimit(`apply:ip:${ip}`, 5, 10 * 60 * 1000);
     if (!ipLimit.allowed) {

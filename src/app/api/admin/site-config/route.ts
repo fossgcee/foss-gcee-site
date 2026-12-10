@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSiteConfig, updateSiteConfig } from "@/services/siteConfig";
 import { supabase } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/adminAuth";
+import { DEFAULT_APPLY_CONFIG } from "@/lib/applyConfig";
 
 // Default content fallbacks matching the static data files
 const defaults: Record<string, unknown> = {
@@ -77,6 +78,7 @@ const defaults: Record<string, unknown> = {
       { label: "Join Us", href: "/#join" },
     ],
   },
+  apply: DEFAULT_APPLY_CONFIG,
 };
 
 export async function GET(req: NextRequest) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Search,
   RefreshCw,
@@ -86,6 +87,7 @@ export default function AdminApplicationsPage() {
   const [applications, setApplications] = useState<CoreApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [applyEnabled, setApplyEnabled] = useState<boolean | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -98,10 +100,19 @@ export default function AdminApplicationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/applications");
+      const [res, configRes] = await Promise.all([
+        fetch("/api/admin/applications"),
+        fetch("/api/admin/site-config?section=apply").catch(() => null),
+      ]);
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Failed to load applications.");
+      }
+      if (configRes?.ok) {
+        const configJson = await configRes.json().catch(() => null);
+        if (configJson?.success && typeof configJson.data?.enabled === "boolean") {
+          setApplyEnabled(configJson.data.enabled);
+        }
       }
       const list: CoreApplication[] = json.data || [];
       setApplications(list);
@@ -255,17 +266,36 @@ export default function AdminApplicationsPage() {
           <h1 className="font-pixel text-white text-xl sm:text-2xl">
             CORE_APPLICATIONS
           </h1>
-          <p className="font-mono text-xs text-white/40 mt-1">
-            Junior applicants for handover &amp; core team selection (
-            <a
-              href="/apply"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-emerald-400 hover:underline"
+          <p className="font-mono text-xs text-white/40 mt-1 flex flex-wrap items-center gap-2">
+            <span>
+              Junior applicants for handover &amp; core team selection (
+              <a
+                href="/apply"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-400 hover:underline"
+              >
+                /apply
+              </a>
+              )
+            </span>
+            {applyEnabled !== null && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] border font-bold ${
+                  applyEnabled
+                    ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                    : "bg-red-500/10 text-red-300 border-red-500/20"
+                }`}
+              >
+                {applyEnabled ? "FORM OPEN" : "FORM CLOSED"}
+              </span>
+            )}
+            <Link
+              href="/admin/site-cms"
+              className="text-white/60 hover:text-white underline"
             >
-              /apply
-            </a>
-            )
+              Toggle / Poster in Site CMS
+            </Link>
           </p>
         </div>
 

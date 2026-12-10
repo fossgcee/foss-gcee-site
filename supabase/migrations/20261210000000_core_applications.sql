@@ -36,3 +36,9 @@ CREATE POLICY "Block all public API access to core_applications"
     TO public
     USING (false)
     WITH CHECK (false);
+
+-- Allow 'apply' section in site_configs so /apply toggle & poster can be managed in Site CMS
+ALTER TABLE public.site_configs DROP CONSTRAINT IF EXISTS site_configs_section_check;
+ALTER TABLE public.site_configs
+    ADD CONSTRAINT site_configs_section_check
+    CHECK (section IN ('hero', 'about', 'whatwedo', 'boardmembers', 'gallery', 'footer', 'apply'));

@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import JuniorApplyForm from "@/components/JuniorApplyForm";
 import JsonLd from "@/components/JsonLd";
+import { getSiteConfig } from "@/services/siteConfig";
+import { DEFAULT_APPLY_CONFIG, normalizeApplyConfig } from "@/lib/applyConfig";
+
+export const dynamic = "force-dynamic";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://fossgcee.vercel.app";
 
@@ -47,12 +51,19 @@ const breadcrumbSchema = {
   ],
 };
 
-export default function ApplyPage() {
+export default async function ApplyPage() {
+  let config = DEFAULT_APPLY_CONFIG;
+  try {
+    config = normalizeApplyConfig(await getSiteConfig("apply"));
+  } catch {
+    config = DEFAULT_APPLY_CONFIG;
+  }
+
   return (
     <>
       <JsonLd data={breadcrumbSchema} />
       <main>
-        <JuniorApplyForm />
+        <JuniorApplyForm config={config} />
       </main>
     </>
   );

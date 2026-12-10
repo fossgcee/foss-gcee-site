@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSiteConfig } from "@/services/siteConfig";
 import { supabase } from "@/lib/supabase";
+import { DEFAULT_APPLY_CONFIG } from "@/lib/applyConfig";
 
 export const dynamic = "force-dynamic";
 
 // Public read-only endpoint for site config sections.
 // Only allows reading specific public sections — never admin-only data.
-const PUBLIC_SECTIONS = ["boardmembers", "gallery", "hero", "about", "whatwedo", "footer"] as const;
+const PUBLIC_SECTIONS = ["boardmembers", "gallery", "hero", "about", "whatwedo", "footer", "apply"] as const;
 type PublicSection = typeof PUBLIC_SECTIONS[number];
 
 const defaults: Record<PublicSection, unknown> = {
@@ -67,6 +68,7 @@ const defaults: Record<PublicSection, unknown> = {
       { label: "Join Us", href: "/#join" },
     ],
   },
+  apply: DEFAULT_APPLY_CONFIG,
 };
 
 export async function GET(req: NextRequest) {

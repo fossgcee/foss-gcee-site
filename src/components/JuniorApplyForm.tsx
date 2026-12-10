@@ -17,7 +17,9 @@ import {
   Loader2,
   CheckCircle2,
   ClipboardList,
+  Lock,
 } from "lucide-react";
+import type { ApplyConfig } from "@/lib/applyConfig";
 
 const DEPARTMENTS = [
   "Computer Science & Engineering",
@@ -76,11 +78,48 @@ const getErrorMessage = (error: unknown) => {
   return "Something went wrong.";
 };
 
-export default function JuniorApplyForm() {
+export default function JuniorApplyForm({ config }: { config: ApplyConfig }) {
   const [form, setForm] = useState<ApplyFormState>(INITIAL_FORM);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+
+  if (!config.enabled) {
+    return (
+      <section className="min-h-screen pt-32 pb-24 px-4 flex items-center justify-center">
+        <div className="max-w-lg w-full text-center space-y-6 rounded-3xl p-8 border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
+          <div className="w-16 h-16 rounded-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7 text-black/60 dark:text-white/60" />
+          </div>
+          <div className="space-y-2">
+            <p className="font-mono text-[10px] text-black/40 dark:text-white/35 tracking-[0.3em] uppercase">
+              {config.subtitle}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-pixel text-black dark:text-white">
+              APPLICATIONS_CLOSED
+            </h1>
+            <p className="font-mono text-xs sm:text-sm text-black/60 dark:text-white/50 leading-relaxed pt-2">
+              {config.closedMessage}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link
+              href="/"
+              className="px-5 py-2.5 rounded-xl bg-black dark:bg-white text-white dark:text-black font-mono text-xs font-semibold hover:opacity-90 transition-opacity"
+            >
+              Back to Home
+            </Link>
+            <Link
+              href="/events"
+              className="px-5 py-2.5 rounded-xl border border-black/15 dark:border-white/15 font-mono text-xs text-black/75 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+            >
+              Browse Events
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,15 +204,27 @@ export default function JuniorApplyForm() {
         {/* Header */}
         <div className="mb-8 space-y-2 text-center">
           <p className="font-mono text-[10px] text-black/40 dark:text-white/30 tracking-[0.3em] uppercase">
-            Core Team &amp; Handover Selection
+            {config.subtitle}
           </p>
           <h1 className="text-[1.25rem] sm:text-3xl font-pixel text-black dark:text-white leading-tight">
-            LEAD_FOSS_GCEE
+            {config.title}
           </h1>
           <p className="font-mono text-xs text-black/55 dark:text-white/45 max-w-lg mx-auto leading-relaxed">
-            Interested in running workshops, maintaining club projects, and leading the next chapter of FOSS Club GCE Erode? Apply below.
+            {config.description}
           </p>
         </div>
+
+        {/* Recruitment Poster */}
+        {config.posterUrl && (
+          <div className="mb-6 rounded-3xl overflow-hidden border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.02]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={config.posterUrl}
+              alt={config.title || "Recruitment Poster"}
+              className="w-full h-auto max-h-[560px] object-contain mx-auto"
+            />
+          </div>
+        )}
 
         {/* Selection Process Strip */}
         <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3">

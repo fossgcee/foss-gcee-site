@@ -22,7 +22,15 @@ import {
   CheckCircle2,
   ChevronUp,
   ChevronDown,
+  UserPlus,
+  Upload,
+  Loader2,
 } from "lucide-react";
+import {
+  ApplyConfig,
+  DEFAULT_APPLY_CONFIG,
+  normalizeApplyConfig,
+} from "@/lib/applyConfig";
 
 // ──────────────────────────────────────────────────────────────────
 // Google Drive URL converter
@@ -213,6 +221,7 @@ interface SiteData {
     socials: SocialLink[];
     quickLinks: QuickLink[];
   };
+  apply: ApplyConfig;
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -1091,6 +1100,203 @@ function FooterEditor({
 }
 
 // ──────────────────────────────────────────────────────────────────
+// Core Apply / Recruitment Editor
+// ──────────────────────────────────────────────────────────────────
+function ApplyEditor({
+  data,
+  onChange,
+  onSave,
+  saving,
+  saved,
+  error,
+}: {
+  data: ApplyConfig;
+  onChange: (d: ApplyConfig) => void;
+  onSave: () => void;
+  saving: boolean;
+  saved: boolean;
+  error: string | null;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const set = <K extends keyof ApplyConfig>(key: K, value: ApplyConfig[K]) =>
+    onChange({ ...data, [key]: value });
+
+  const handleUploadPoster = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+      const path = `cms/apply-poster-${Date.now()}-${safeName}`;
+      const res = await fetch(`/api/admin/site-config/upload?filename=${encodeURIComponent(path)}`, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      const json = await res.json();
+      if (json.url) {
+        set("posterUrl", json.url);
+      } else {
+        setUploadError(json.error || "Poster upload failed.");
+      }
+    } catch {
+      setUploadError("Network error during upload.");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* On/Off Switch */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-white/15 bg-white/[0.03]">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono text-xs font-bold text-white">
+              Recruitment Form Status (/apply)
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border ${
+                data.enabled
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  : "bg-red-500/15 text-red-300 border-red-500/30"
+              }`}
+            >
+              {data.enabled ? "OPEN" : "CLOSED"}
+            </span>
+          </div>
+          <p className="font-mono text-[11px] text-white/60">
+            Turn this on only during junior core team / handover recruitment. When off, /apply blocks submissions.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <a
+            href="/apply"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/15 font-mono text-[11px] text-white/75 hover:text-white hover:bg-white/5 transition-all"
+          >
+            Preview /apply <ExternalLink className="w-3 h-3" />
+          </a>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={data.enabled}
+            onClick={() => set("enabled", !data.enabled)}
+            className={`relative inline-flex h-7 w-13 items-center rounded-full border transition-colors cursor-pointer ${
+              data.enabled
+                ? "bg-emerald-500 border-emerald-400"
+                : "bg-white/10 border-white/20"
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                data.enabled ? "translate-x-7" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {/* Poster Upload + URL */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label className="font-mono text-[10px] uppercase tracking-widest text-white/85 ml-1 font-semibold">
+            Recruitment Poster (Optional)
+          </label>
+          <div className="flex items-center gap-2">
+            {data.posterUrl && (
+              <button
+                type="button"
+                onClick={() => set("posterUrl", "")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 font-mono text-[10px] text-red-300 hover:bg-red-500/20 transition-all cursor-pointer"
+              >
+                <X className="w-3 h-3" /> Remove Poster
+              </button>
+            )}
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer transition-all">
+              {uploading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" /> Upload Poster
+                </>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUploadPoster}
+                disabled={uploading}
+                className="hidden"
+              />
+            </label>
+          </div>
+        </div>
+
+        <ImageUrlInput
+          value={data.posterUrl}
+          onChange={(url) => set("posterUrl", url)}
+          placeholder="Upload a poster or paste an image / Google Drive share URL"
+        />
+
+        {uploadError && (
+          <p className="font-mono text-[11px] text-red-400 flex items-center gap-1.5">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {uploadError}
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Field label="Page Subtitle">
+          <input
+            className={inputCls}
+            value={data.subtitle}
+            onChange={(e) => set("subtitle", e.target.value)}
+            placeholder="Core Team & Handover Selection"
+          />
+        </Field>
+        <Field label="Page Headline">
+          <input
+            className={inputCls}
+            value={data.title}
+            onChange={(e) => set("title", e.target.value)}
+            placeholder="LEAD_FOSS_GCEE"
+          />
+        </Field>
+      </div>
+
+      <Field label="Open Form Description">
+        <textarea
+          rows={2}
+          className={textareaCls}
+          value={data.description}
+          onChange={(e) => set("description", e.target.value)}
+        />
+      </Field>
+
+      <Field label="Closed State Message" hint="Shown when recruitment is turned OFF">
+        <textarea
+          rows={2}
+          className={textareaCls}
+          value={data.closedMessage}
+          onChange={(e) => set("closedMessage", e.target.value)}
+        />
+      </Field>
+
+      <SaveBar onSave={onSave} saving={saving} saved={saved} error={error} />
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────
 // Main CMS Page
 // ──────────────────────────────────────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1101,6 +1307,7 @@ const SECTIONS = [
   { id: "boardmembers", label: "BOARD_MEMBERS", desc: "Member cards shown on the Members page", icon: Users },
   { id: "gallery", label: "MEMBERS_GALLERY", desc: "Photo gallery on the Members page", icon: ImageIcon },
   { id: "footer", label: "FOOTER_&_SETTINGS", desc: "Social links, quick links, footer text", icon: Link2 },
+  { id: "apply", label: "APPLY_&_RECRUITMENT", desc: "Toggle /apply form on or off and set poster", icon: UserPlus },
 ] as const;
 
 type SectionId = typeof SECTIONS[number]["id"];
@@ -1112,7 +1319,7 @@ export default function SiteCMSPage() {
   const [savingSection, setSavingSection] = useState<SectionId | null>(null);
   const [savedSection, setSavedSection] = useState<SectionId | null>(null);
   const [errorSection, setErrorSection] = useState<Record<SectionId, string | null>>({
-    hero: null, about: null, whatwedo: null, boardmembers: null, gallery: null, footer: null,
+    hero: null, about: null, whatwedo: null, boardmembers: null, gallery: null, footer: null, apply: null,
   });
 
   const fetchAll = useCallback(async () => {
@@ -1120,7 +1327,13 @@ export default function SiteCMSPage() {
     try {
       const res = await fetch("/api/admin/site-config");
       const json = await res.json();
-      if (json.success) setSiteData(json.data as SiteData);
+      if (json.success) {
+        const raw = json.data as Partial<SiteData>;
+        setSiteData({
+          ...(raw as SiteData),
+          apply: normalizeApplyConfig(raw.apply ?? DEFAULT_APPLY_CONFIG),
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -1282,6 +1495,18 @@ export default function SiteCMSPage() {
             saving={savingSection === "footer"}
             saved={savedSection === "footer"}
             error={errorSection.footer}
+          />
+        </Accordion>
+
+        {/* Core Team / Junior Apply */}
+        <Accordion id="apply" label="APPLY_&_RECRUITMENT" desc="Toggle /apply on or off and manage recruitment poster" icon={UserPlus} open={openSection === "apply"} onToggle={toggle}>
+          <ApplyEditor
+            data={siteData.apply}
+            onChange={d => setSiteData(prev => prev ? { ...prev, apply: d } : prev)}
+            onSave={() => handleSave("apply")}
+            saving={savingSection === "apply"}
+            saved={savedSection === "apply"}
+            error={errorSection.apply}
           />
         </Accordion>
       </div>
