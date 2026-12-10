@@ -17,6 +17,7 @@ import {
   MessageSquare,
   ChevronRight,
   Megaphone,
+  UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/app/(admin)/admin/login/actions";
@@ -25,6 +26,7 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/admin" },
   { icon: PanelTop, label: "Site CMS", href: "/admin/site-cms", highlight: true },
   { icon: Users, label: "Members", href: "/admin/members" },
+  { icon: UserPlus, label: "Applications", href: "/admin/applications" },
   { icon: Calendar, label: "Events", href: "/admin/events" },
   { icon: Megaphone, label: "Campaigns", href: "/admin/campaigns" },
   { icon: GitCommit, label: "Contributions", href: "/admin/contributions" },
